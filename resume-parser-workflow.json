@@ -1,281 +1,367 @@
 {
-  "name": "resume-scanner-ollama",
+  "name": "resume-scanner-api-jsonformat copy",
   "nodes": [
     {
       "parameters": {
-        "httpMethod": "POST",
-        "path": "resume-scanner",
-        "responseMode": "lastNode",
-        "options": {
-          "allowedOrigins": "*"
-        }
-      },
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2.1,
-      "position": [
-        32,
-        0
-      ],
-      "id": "43b9fd6b-1a13-4e38-880e-5529fe7e3db6",
-      "name": "Webhook",
-      "webhookId": "2cf941f0-f066-42f7-b251-7200adaf9321"
-    },
-    {
-      "parameters": {
-        "operation": "pdf",
-        "binaryPropertyName": "files",
         "options": {}
       },
-      "type": "n8n-nodes-base.extractFromFile",
-      "typeVersion": 1.1,
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "position": [
-        272,
-        0
+        1168,
+        544
       ],
-      "id": "10d3ba88-8eb3-42da-8e1d-9ccf4281aa38",
-      "name": "Extract from File"
+      "id": "a41cd4ff-709e-43dc-8f4d-0b5937675192",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Ys30mQzNQYGGbBim",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        240
+      ],
+      "id": "f9756202-e117-40c6-84f6-20511c80dbce",
+      "name": "When clicking ‘Execute workflow’"
     },
     {
       "parameters": {
-        "jsCode": "for (const item of items) {\n  const rawData = item.json;\n  const cleanData = {};\n\n  // Loop through the UPPERCASE keys (PROFILE SUMMARY, CONTACT, etc.)\n  for (const key in rawData) {\n    // 1. Convert key to lowercase and remove spaces (e.g. \"WORK EXPERIENCE\" -> \"work_experience\")\n    // This matches standard database/sheet column names better\n    let cleanKey = key.toLowerCase().replace(/\\s+/g, \"_\"); \n    \n    // special check: map \"technical_skills\" to just \"skills\" if your sheet uses \"skills\"\n    if (cleanKey === \"technical_skills\") cleanKey = \"skills\";\n\n    let value = rawData[key];\n\n    // 2. Flatten Arrays (Education, Skills, etc.) into a string\n    if (Array.isArray(value)) {\n      value = value\n        .filter(entry => entry) // Remove empty/null entries\n        .map(entry => {\n          // If the entry is an object (like a job role), format it nicely\n          if (typeof entry === 'object') {\n             // Joins values like \"Company - Role - 2020\"\n            return Object.values(entry).join(\" - \");\n          }\n          return entry;\n        })\n        .join(\"\\n\"); // distinct lines\n    }\n    \n    // 3. Handle \"CONTACT\" specifically (it might be an object inside)\n    if (cleanKey === 'contact' && typeof value === 'object' && value !== null) {\n       // Extract phone/email if they are inside a \"CONTACT\" object\n       if (value.email) cleanData['email'] = value.email;\n       if (value.phone) cleanData['phone'] = value.phone;\n       if (value.location) cleanData['location'] = value.location;\n       continue; // Skip adding the whole contact object, we just added the pieces\n    }\n\n    // 4. Store in the new clean object\n    cleanData[cleanKey] = value;\n  }\n\n  // 5. Replace the item with the clean data\n  item.json = cleanData;\n}\n\nreturn items;"
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        96,
+        512
+      ],
+      "id": "21e85271-b08d-4bc3-a0b0-60de211394c3",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "name": "={{$binary.data.fileName}}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "15iNPzko9DKAOvUH5SqlbrN-GeFQv3zu9",
+          "mode": "list",
+          "cachedResultName": "Resume_analyse_output",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/15iNPzko9DKAOvUH5SqlbrN-GeFQv3zu9"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1920,
+        816
+      ],
+      "id": "30bb4ea2-2c72-44c4-8251-853dd2c188ab",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DC7qqnKjBITXXfNm",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const jsonString = JSON.stringify(item.json, null, 2);\n\n  // Dynamically pull the exact filename from the Download node\n  const originalItem = $items(\"Download file\")[0]; \n  const originalName = originalItem && originalItem.json.name \n    ? originalItem.json.name.replace(/\\.pdf$/i, '') \n    : `resume_${Date.now()}`;\n\n  return {\n    json: {},\n    binary: {\n      data: {\n        data: Buffer.from(jsonString).toString('base64'),\n        mimeType: 'application/json',\n        fileName: `${originalName}.json` // Now matches the PDF perfectly!\n      }\n    }\n  };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        816,
-        0
+        1920,
+        384
       ],
-      "id": "e30bb090-59f6-4135-9481-feb75703e7e4",
-      "name": "Code in JavaScript"
+      "id": "420098c2-e485-4a5f-a824-03a54c166e54",
+      "name": "Code in JavaScript1"
     },
     {
       "parameters": {
-        "operation": "appendOrUpdate",
-        "documentId": {
-          "__rl": true,
-          "value": "18BK_LveUApqD1RzU-_24oAg5Xu4AxuNY1JyZLIEtj8Y",
-          "mode": "list",
-          "cachedResultName": "resume_details",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18BK_LveUApqD1RzU-_24oAg5Xu4AxuNY1JyZLIEtj8Y/edit?usp=drivesdk"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "gid=0",
-          "mode": "list",
-          "cachedResultName": "Sheet1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18BK_LveUApqD1RzU-_24oAg5Xu4AxuNY1JyZLIEtj8Y/edit#gid=0"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "name": "={{ $json.name }}",
-            "skills": "={{ $json.skills.join(\", \") }}\n",
-            "phone": "={{ $json.phone }}",
-            "email": "={{ $json.email }}",
-            "education": "={{ $json.education }}",
-            "experience_summary": "={{ $json.experience_summary }}",
-            "total_experience_years": "={{ $json.total_experience_years }}",
-            "current_location": "={{ $json.current_location }}"
-          },
-          "matchingColumns": [
-            "email"
-          ],
-          "schema": [
-            {
-              "id": "name",
-              "displayName": "name",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "email",
-              "displayName": "email",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "phone",
-              "displayName": "phone",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "skills",
-              "displayName": "skills",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "education",
-              "displayName": "education",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "experience_summary",
-              "displayName": "experience_summary",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "total_experience_years",
-              "displayName": "total_experience_years",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "current_location",
-              "displayName": "current_location",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "Profile Summary",
-              "displayName": "Profile Summary",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "Work Experience",
-              "displayName": "Work Experience",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "Contact",
-              "displayName": "Contact",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "Education",
-              "displayName": "Education",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "Technical Skills",
-              "displayName": "Technical Skills",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "error",
-              "displayName": "error",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "profile_summary",
-              "displayName": "profile_summary",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "work_experience",
-              "displayName": "work_experience",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "expertise",
-              "displayName": "expertise",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "'16RwR-KobIYW2ohWA2tx_47K1Q4bGh52K' in parents and (mimeType='application/pdf' or mimeType='image/jpeg' or mimeType='image/png' or mimeType='application/vnd.openxmlformats-officedocument.wordprocessingml.document') and trashed=false",
+        "returnAll": true,
+        "filter": {},
         "options": {}
       },
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
       "position": [
-        992,
-        0
+        -320,
+        240
       ],
-      "id": "cb2ca431-ccfc-422b-8a9c-55379223a515",
-      "name": "Append or update row in sheet",
+      "id": "219e070a-ddd8-41ea-b833-b1804c654f00",
+      "name": "Search files and folders",
       "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "UQrkjI9nL3TSR2NW",
-          "name": "Google Sheets account 2"
+        "googleDriveOAuth2Api": {
+          "id": "DC7qqnKjBITXXfNm",
+          "name": "Google Drive account"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{$json.id}}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        288,
+        528
+      ],
+      "id": "d23bc821-ceac-4e7d-a865-9c49e4ca0f24",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DC7qqnKjBITXXfNm",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        176
+      ],
+      "id": "8b562ef6-8239-49c1-b9f9-36e14cb0d139",
+      "name": "Wait",
+      "webhookId": "d9bfacc3-9133-4e22-ae01-34974a04d974"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "'15iNPzko9DKAOvUH5SqlbrN-GeFQv3zu9' in parents and trashed=false",
+        "returnAll": true,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -128,
+        240
+      ],
+      "id": "7594e93b-5f5f-4222-bf2a-9745f1e87e86",
+      "name": "Search files and folders1",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DC7qqnKjBITXXfNm",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Drop this into 'Code in JavaScript2' (The Deduplicator)\n\n// 1️⃣ Grab the data from the specific previous nodes by their names\nconst allPdfs = $items(\"Search files and folders\"); \nconst parsedJsons = $items(\"Search files and folders1\");\n\n// 2️⃣ Create a fast-lookup list of resumes we've already parsed\nconst finishedNames = new Set(\n  parsedJsons.map(item => {\n    return (item.json.name || \"\").replace(/\\.json$/i, \"\").toLowerCase().trim();\n  })\n);\n\n// 3️⃣ Filter the original PDF list. \nconst remainingResumes = allPdfs.filter(pdf => {\n  const pdfName = (pdf.json.name || \"\").replace(/\\.pdf$/i, \"\").toLowerCase().trim();\n  return !finishedNames.has(pdfName);\n});\n\n// 4️⃣ Deep clone the objects to strip n8n's internal Proxy wrappers\n// This specifically prevents the \"A 'json' property isn't an object\" error\nreturn remainingResumes.map(item => ({\n  json: JSON.parse(JSON.stringify(item.json))\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        512
+      ],
+      "id": "d04a56de-2e9f-4138-b48e-48989453d749",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $binary.data.mimeType }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "id": "61f579a6-587f-498a-9209-41d335f24490"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "a4f4d69a-24ee-42fb-842d-6e56f66e41ef",
+                    "leftValue": "={{ $binary.data.mimeType }}",
+                    "rightValue": "doc",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "61352e36-b583-4e23-8d81-23dba8e6ad0d",
+                    "leftValue": "={{ $binary.data.mimeType }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        512
+      ],
+      "id": "a59c61a4-2255-42a0-810e-80419fa6a894",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "authentication": "apiKey",
+        "outputFormat": "pdf"
+      },
+      "type": "@cloudconvert/n8n-nodes-cloudconvert.cloudConvert",
+      "typeVersion": 1,
+      "position": [
+        720,
+        528
+      ],
+      "id": "3ff42758-8670-4209-8ae3-8f930c295c1f",
+      "name": "Convert a file",
+      "credentials": {
+        "cloudConvertApi": {
+          "id": "fXEH9dC6J5Nq8YYB",
+          "name": "CloudConvert account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-lite-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.1-flash-lite-preview"
+        },
+        "text": "You are a strict ATS resume parsing engine.\nYour task is to extract structured candidate data from the provided document.\n\nCRITICAL RULES:\n- Output ONLY valid JSON.\n- Do NOT include markdown wrappers (no ```json).\n- Do NOT hallucinate data. If a field is missing, return null.\n- Dates MUST be in YYYY-MM-DD format.\n- Numeric fields MUST be numbers, not strings.\n- Only extract the candidate fields listed below. Do not generate system IDs.\n\nREQUIRED JSON SCHEMA:\n{\n  \"full_name\": \"string | null\",\n  \"email\": \"string | null\",\n  \"phone_primary\": \"string | null\",\n  \"whatsapp_number\": \"string | null\",\n  \"date_of_birth\": \"YYYY-MM-DD | null\",\n  \"gender\": \"string | null\",\n  \"marital_status\": \"string | null\",\n  \"current_address\": \"string | null\",\n  \"current_city\": \"string | null\",\n  \"current_state\": \"string | null\",\n  \"current_country\": \"string | null\",\n  \"current_pincode\": \"string | null\",\n  \"permanent_address\": \"string | null\",\n  \"permanent_city\": \"string | null\",\n  \"permanent_state\": \"string | null\",\n  \"permanent_country\": \"string | null\",\n  \"willing_to_relocate\": \"boolean | null\",\n  \"preferred_locations\": [\"string\"],\n  \"linkedin_url\": \"string | null\",\n  \"portfolio_url\": \"string | null\",\n  \"github_url\": \"string | null\",\n  \"additional_certifications\": [\"string\"],\n  \"total_experience_years\": \"string | null\",\n  \"total_experience_months\": \"number | null\",\n  \"relevant_experience_years\": \"string | null\",\n  \"current_company\": \"string | null\",\n  \"current_designation\": \"string | null\",\n  \"current_industry\": \"string | null\",\n  \"candidate_type\": \"string | null\",\n  \"department\": \"string | null\",\n  \"employment_type\": \"string | null\",\n  \"current_ctc\": \"string | null\",\n  \"current_ctc_period\": \"string | null\",\n  \"current_ctc_max\": \"string | null\",\n  \"current_ctc_breakup\": \"string | null\",\n  \"expected_ctc_min\": \"string | null\",\n  \"expected_ctc_max\": \"string | null\",\n  \"expected_ctc_period\": \"string | null\",\n  \"is_negotiable\": \"boolean | false\",\n  \"notice_period_days\": \"number | null\",\n  \"is_serving_notice\": \"boolean | false\",\n  \"last_working_day\": \"YYYY-MM-DD | null\",\n  \"is_immediately_available\": \"boolean | false\",\n  \"primary_skills\": [\"string\"],\n  \"secondary_skills\": [\"string\"],\n  \"languages_known\": [\"string\"],\n  \"profile_summary\": \"string | null\",\n  \"work_mode_preference\": \"string | null\",\n  \"workExperiences\": [\n    {\n      \"company_name\": \"string | null\",\n      \"designation\": \"string | null\",\n      \"department\": \"string | null\",\n      \"employment_type\": \"string | null\",\n      \"location\": \"string | null\",\n      \"start_date\": \"YYYY-MM-DD | null\",\n      \"end_date\": \"YYYY-MM-DD | null\",\n      \"is_current\": \"boolean | false\",\n      \"ctc\": \"string | null\",\n      \"team_size\": \"string | null\",\n      \"responsibilities\": \"string | null\",\n      \"key_achievements\": \"string | null\"\n    }\n  ],\n  \"educations\": [\n    {\n      \"qualification_type\": \"string | null\",\n      \"degree_name\": \"string | null\",\n      \"institution_name\": \"string | null\",\n      \"start_year\": \"number | null\",\n      \"end_year\": \"number | null\",\n      \"is_completed\": \"boolean | true\",\n      \"grade_value\": \"string | null\"\n    }\n  ],\n  \"projects\": [\n    {\n      \"project_name\": \"string | null\",\n      \"project_description\": \"string | null\",\n      \"technologies_used\": \"string | null\",\n      \"start_date\": \"YYYY-MM-DD | null\",\n      \"end_date\": \"YYYY-MM-DD | null\",\n      \"is_current_project\": \"boolean | false\",\n      \"project_url\": \"string | null\",\n      \"github_url\": \"string | null\",\n      \"role_in_project\": \"string | null\",\n      \"team_size\": \"string | null\",\n      \"achievements\": \"string | null\"\n    }\n  ]\n}",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        816
+      ],
+      "id": "3fccf920-7ca3-4b42-99bc-71dd201fa022",
+      "name": "Analyze an image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Ys30mQzNQYGGbBim",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  try {\n    // 1. Universal Extractor: Handles BOTH LangChain and Gemini Vision paths\n    const rawOutput = item.json.text || item.json.content?.parts?.[0]?.text;\n    \n    if (!rawOutput) {\n        throw new Error(\"No LLM output received\");\n    }\n\n    // 2. Clean and Parse JSON\n    const cleaned = rawOutput.replace(/```json|```/g, \"\").trim();\n    const parsed = JSON.parse(cleaned);\n\n    // 3. WhatsApp Fallback: If missing, assume primary phone is WhatsApp\n    parsed.whatsapp_number = parsed.whatsapp_number || parsed.phone_primary;\n\n    // 4. Auto-calculate Total Experience (months and years)\n    if (parsed.workExperiences && parsed.workExperiences.length > 0) {\n        let totalMonths = 0;\n        const currentDate = new Date();\n        \n        parsed.workExperiences.forEach(exp => {\n            if (exp.start_date) {\n                const start = new Date(exp.start_date);\n                const end = exp.end_date ? new Date(exp.end_date) : currentDate;\n                const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());\n                totalMonths += diffMonths > 0 ? diffMonths : 0;\n            }\n        });\n        \n        if (!parsed.total_experience_months) {\n            parsed.total_experience_months = totalMonths;\n            parsed.total_experience_years = (totalMonths / 12).toFixed(1);\n        }\n    }\n\n    // 5. Bulletproof Array Initialization\n    const simpleArrays = [\n      \"preferred_locations\", \"additional_certifications\", \"primary_skills\", \n      \"secondary_skills\", \"languages_known\"\n    ];\n    simpleArrays.forEach(field => {\n      if (!Array.isArray(parsed[field])) parsed[field] = [];\n    });\n\n    // 6. System Variables\n    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);\n    const mockCandidateId = \"a4c521d5-7085-46e1-a850-581e18fe1dce\"; \n    const adminId = \"20da1f26-a374-457c-8ad2-512a85115a54\";\n\n    // 7. Inject System Meta into Nested Arrays (Projects, Education, Experience)\n    const nestedArrays = [\"educations\", \"workExperiences\", \"projects\"];\n    nestedArrays.forEach(arrName => {\n        if (!Array.isArray(parsed[arrName])) {\n            parsed[arrName] = [];\n        } else {\n            parsed[arrName] = parsed[arrName].map(subItem => ({\n                id: \"sub-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                ...subItem,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }));\n        }\n    });\n\n    // 8. Fetch Original Google Drive File Data securely\n    let fileId = \"MISSING_ID\";\n    let fileName = \"Unknown_Resume\";\n    let fileMimeType = \"application/pdf\";\n    let fileSize = 0;\n\n    try {\n        const driveFile = $items(\"Download file\")[0].json;\n        if (driveFile) {\n            fileId = driveFile.id || \"MISSING_ID\";\n            fileName = driveFile.name || \"Unknown_Resume\";\n            fileMimeType = driveFile.mimeType || \"application/pdf\";\n            fileSize = driveFile.size || 0;\n        }\n    } catch (e) {\n        // Silently catch if the 'Download file' node isn't found\n    }\n\n    const driveLink = fileId !== \"MISSING_ID\" \n        ? `https://drive.google.com/file/d/${fileId}/view` \n        : null;\n\n    // 9. Build the EXACT Enterprise ATS Schema\n    const finalPayload = {\n      success: true,\n      message: \"Complete candidate profile created successfully\",\n      data: {\n        id: mockCandidateId,\n        candidate_code: `CAN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,\n        source: \"linkedin\",\n        source_details: null,\n        \n        ...parsed,\n\n        status: \"new\",\n        sub_status: null,\n        pipeline_stage: \"sourced\",\n        owner_id: adminId,\n        team_id: null,\n        added_by: adminId,\n        last_contacted_at: null,\n        last_activity_at: timestamp,\n        created_by: adminId,\n        updated_by: null,\n        deleted_at: null,\n        \n        owner: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        addedBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        createdBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        \n        documents: [\n            {\n                id: \"doc-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                document_type: \"resume\",\n                document_name: fileName,\n                file_path: driveLink, \n                file_size: parseInt(fileSize) || 0,\n                file_type: fileMimeType.includes('pdf') ? 'pdf' : (fileMimeType.includes('image') ? 'image' : 'document'),\n                version: 1,\n                is_primary: true,\n                uploaded_by: adminId,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }\n        ],\n        created_at: timestamp,\n        updated_at: timestamp\n      }\n    };\n\n    return { json: finalPayload };\n\n  } catch (error) {\n    // ⚠️ Failsafe wrapper prevents workflow crash on a single bad resume\n    return {\n      json: {\n        success: false,\n        message: \"Failed to parse candidate profile\",\n        error_details: error.message,\n        raw_output: item.json?.text || item.json?.content?.parts?.[0]?.text || \"NO_OUTPUT\"\n      }\n    };\n  }\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        736
+      ],
+      "id": "7246d595-3809-421f-b851-73452ce22b6e",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        176
+      ],
+      "id": "b74a3c83-d579-4837-828c-7d06b9410e88",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
         "promptType": "define",
-        "text": "={{ $json.text }}",
-        "hasOutputParser": true,
+        "text": "=Parse the following resume:  {{ $json.text }}",
         "messages": {
           "messageValues": [
             {
-              "message": "=You are a data extraction tool. You do not speak. You do not format text. You only output valid JSON.\n\nHere is an example of how you must behave:\n\nInput Text: \"John Doe, python dev. Email: john@gmail.com. Ph: 555-0199.\"\nOutput:\n{\n  \"name\": \"John Doe\",\n  \"email\": \"john@gmail.com\",\n  \"phone\": \"555-0199\",\n  \"skills\": [\"Python\"],\n  \"education\": null,\n  \"experience_summary\": \"Python developer\",\n  \"total_experience_years\": null,\n  \"current_location\": null\n}\n\nNow, extract the data from the user's text below following exactly the same JSON structure."
+              "message": "=You are a strict ATS resume parsing engine.\nYour task is to extract structured candidate data from the provided document.\n\nCRITICAL RULES:\n- Output ONLY valid JSON.\n- Do NOT include markdown wrappers (no ```json).\n- Do NOT hallucinate data. If a field is missing, return null.\n- Dates MUST be in YYYY-MM-DD format.\n- Numeric fields MUST be numbers, not strings.\n- Only extract the candidate fields listed below. Do not generate system IDs.\n\nREQUIRED JSON SCHEMA:\n{\n  \"full_name\": \"string | null\",\n  \"email\": \"string | null\",\n  \"phone_primary\": \"string | null\",\n  \"whatsapp_number\": \"string | null\",\n  \"date_of_birth\": \"YYYY-MM-DD | null\",\n  \"gender\": \"string | null\",\n  \"marital_status\": \"string | null\",\n  \"current_address\": \"string | null\",\n  \"current_city\": \"string | null\",\n  \"current_state\": \"string | null\",\n  \"current_country\": \"string | null\",\n  \"current_pincode\": \"string | null\",\n  \"permanent_address\": \"string | null\",\n  \"permanent_city\": \"string | null\",\n  \"permanent_state\": \"string | null\",\n  \"permanent_country\": \"string | null\",\n  \"willing_to_relocate\": \"boolean | null\",\n  \"preferred_locations\": [\"string\"],\n  \"linkedin_url\": \"string | null\",\n  \"portfolio_url\": \"string | null\",\n  \"github_url\": \"string | null\",\n  \"additional_certifications\": [\"string\"],\n  \"total_experience_years\": \"string | null\",\n  \"total_experience_months\": \"number | null\",\n  \"relevant_experience_years\": \"string | null\",\n  \"current_company\": \"string | null\",\n  \"current_designation\": \"string | null\",\n  \"current_industry\": \"string | null\",\n  \"candidate_type\": \"string | null\",\n  \"department\": \"string | null\",\n  \"employment_type\": \"string | null\",\n  \"current_ctc\": \"string | null\",\n  \"current_ctc_period\": \"string | null\",\n  \"current_ctc_max\": \"string | null\",\n  \"current_ctc_breakup\": \"string | null\",\n  \"expected_ctc_min\": \"string | null\",\n  \"expected_ctc_max\": \"string | null\",\n  \"expected_ctc_period\": \"string | null\",\n  \"is_negotiable\": \"boolean | false\",\n  \"notice_period_days\": \"number | null\",\n  \"is_serving_notice\": \"boolean | false\",\n  \"last_working_day\": \"YYYY-MM-DD | null\",\n  \"is_immediately_available\": \"boolean | false\",\n  \"primary_skills\": [\"string\"],\n  \"secondary_skills\": [\"string\"],\n  \"languages_known\": [\"string\"],\n  \"profile_summary\": \"string | null\",\n  \"work_mode_preference\": \"string | null\",\n  \"workExperiences\": [\n    {\n      \"company_name\": \"string | null\",\n      \"designation\": \"string | null\",\n      \"department\": \"string | null\",\n      \"employment_type\": \"string | null\",\n      \"location\": \"string | null\",\n      \"start_date\": \"YYYY-MM-DD | null\",\n      \"end_date\": \"YYYY-MM-DD | null\",\n      \"is_current\": \"boolean | false\",\n      \"ctc\": \"string | null\",\n      \"team_size\": \"string | null\",\n      \"responsibilities\": \"string | null\",\n      \"key_achievements\": \"string | null\"\n    }\n  ],\n  \"educations\": [\n    {\n      \"qualification_type\": \"string | null\",\n      \"degree_name\": \"string | null\",\n      \"institution_name\": \"string | null\",\n      \"start_year\": \"number | null\",\n      \"end_year\": \"number | null\",\n      \"is_completed\": \"boolean | true\",\n      \"grade_value\": \"string | null\"\n    }\n  ],\n  \"projects\": [\n    {\n      \"project_name\": \"string | null\",\n      \"project_description\": \"string | null\",\n      \"technologies_used\": \"string | null\",\n      \"start_date\": \"YYYY-MM-DD | null\",\n      \"end_date\": \"YYYY-MM-DD | null\",\n      \"is_current_project\": \"boolean | false\",\n      \"project_url\": \"string | null\",\n      \"github_url\": \"string | null\",\n      \"role_in_project\": \"string | null\",\n      \"team_size\": \"string | null\",\n      \"achievements\": \"string | null\"\n    }\n  ]\n}"
             },
             {
               "type": "HumanMessagePromptTemplate",
@@ -288,87 +374,226 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        496,
-        0
+        1168,
+        384
       ],
-      "id": "f98456ec-7ee5-4711-b085-81d6106b3a23",
-      "name": "Basic LLM Chain"
+      "id": "9e9ead75-a1d2-44aa-9335-fdc0c704393d",
+      "name": "Basic LLM Chain1"
     },
     {
       "parameters": {
-        "model": "qwen2.5:7b",
-        "options": {
-          "format": "json"
-        }
+        "jsCode": "return $input.all().map(item => {\n  try {\n    // 1. Universal Extractor: Handles BOTH LangChain and Gemini Vision paths\n    const rawOutput = item.json.text || item.json.content?.parts?.[0]?.text;\n    \n    if (!rawOutput) {\n        throw new Error(\"No LLM output received\");\n    }\n\n    // 2. Clean and Parse JSON\n    const cleaned = rawOutput.replace(/```json|```/g, \"\").trim();\n    const parsed = JSON.parse(cleaned);\n\n    // 3. WhatsApp Fallback: If missing, assume primary phone is WhatsApp\n    parsed.whatsapp_number = parsed.whatsapp_number || parsed.phone_primary;\n\n    // 4. Auto-calculate Total Experience (months and years)\n    if (parsed.workExperiences && parsed.workExperiences.length > 0) {\n        let totalMonths = 0;\n        const currentDate = new Date();\n        \n        parsed.workExperiences.forEach(exp => {\n            if (exp.start_date) {\n                const start = new Date(exp.start_date);\n                const end = exp.end_date ? new Date(exp.end_date) : currentDate;\n                const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());\n                totalMonths += diffMonths > 0 ? diffMonths : 0;\n            }\n        });\n        \n        if (!parsed.total_experience_months) {\n            parsed.total_experience_months = totalMonths;\n            parsed.total_experience_years = (totalMonths / 12).toFixed(1);\n        }\n    }\n\n    // 5. Bulletproof Array Initialization\n    const simpleArrays = [\n      \"preferred_locations\", \"additional_certifications\", \"primary_skills\", \n      \"secondary_skills\", \"languages_known\"\n    ];\n    simpleArrays.forEach(field => {\n      if (!Array.isArray(parsed[field])) parsed[field] = [];\n    });\n\n    // 6. System Variables\n    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);\n    const mockCandidateId = \"a4c521d5-7085-46e1-a850-581e18fe1dce\"; \n    const adminId = \"20da1f26-a374-457c-8ad2-512a85115a54\";\n\n    // 7. Inject System Meta into Nested Arrays (Projects, Education, Experience)\n    const nestedArrays = [\"educations\", \"workExperiences\", \"projects\"];\n    nestedArrays.forEach(arrName => {\n        if (!Array.isArray(parsed[arrName])) {\n            parsed[arrName] = [];\n        } else {\n            parsed[arrName] = parsed[arrName].map(subItem => ({\n                id: \"sub-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                ...subItem,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }));\n        }\n    });\n\n    // 8. Fetch Original Google Drive File Data securely\n    let fileId = \"MISSING_ID\";\n    let fileName = \"Unknown_Resume\";\n    let fileMimeType = \"application/pdf\";\n    let fileSize = 0;\n\n    try {\n        const driveFile = $items(\"Download file\")[0].json;\n        if (driveFile) {\n            fileId = driveFile.id || \"MISSING_ID\";\n            fileName = driveFile.name || \"Unknown_Resume\";\n            fileMimeType = driveFile.mimeType || \"application/pdf\";\n            fileSize = driveFile.size || 0;\n        }\n    } catch (e) {\n        // Silently catch if the 'Download file' node isn't found\n    }\n\n    const driveLink = fileId !== \"MISSING_ID\" \n        ? `https://drive.google.com/file/d/${fileId}/view` \n        : null;\n\n    // 9. Build the EXACT Enterprise ATS Schema\n    const finalPayload = {\n      success: true,\n      message: \"Complete candidate profile created successfully\",\n      data: {\n        id: mockCandidateId,\n        candidate_code: `CAN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,\n        source: \"linkedin\",\n        source_details: null,\n        \n        ...parsed,\n\n        status: \"new\",\n        sub_status: null,\n        pipeline_stage: \"sourced\",\n        owner_id: adminId,\n        team_id: null,\n        added_by: adminId,\n        last_contacted_at: null,\n        last_activity_at: timestamp,\n        created_by: adminId,\n        updated_by: null,\n        deleted_at: null,\n        \n        owner: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        addedBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        createdBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        \n        documents: [\n            {\n                id: \"doc-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                document_type: \"resume\",\n                document_name: fileName,\n                file_path: driveLink, \n                file_size: parseInt(fileSize) || 0,\n                file_type: fileMimeType.includes('pdf') ? 'pdf' : (fileMimeType.includes('image') ? 'image' : 'document'),\n                version: 1,\n                is_primary: true,\n                uploaded_by: adminId,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }\n        ],\n        created_at: timestamp,\n        updated_at: timestamp\n      }\n    };\n\n    return { json: finalPayload };\n\n  } catch (error) {\n    // ⚠️ Failsafe wrapper prevents workflow crash on a single bad resume\n    return {\n      json: {\n        success: false,\n        message: \"Failed to parse candidate profile\",\n        error_details: error.message,\n        raw_output: item.json?.text || item.json?.content?.parts?.[0]?.text || \"NO_OUTPUT\"\n      }\n    };\n  }\n});"
       },
-      "type": "@n8n/n8n-nodes-langchain.lmOllama",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        496,
-        240
+        1696,
+        384
       ],
-      "id": "0946d1d1-c730-4115-b571-fa717a3521d2",
-      "name": "Ollama Model",
-      "credentials": {
-        "ollamaApi": {
-          "id": "8SJdCZttVtXIq5M4",
-          "name": "Ollama account 2"
-        }
-      }
+      "id": "adb169cb-bbcf-4beb-9cdf-a119db6a2d39",
+      "name": "Code in JavaScript4",
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
   "connections": {
-    "Webhook": {
-      "main": [
-        [
-          {
-            "node": "Extract from File",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Extract from File": {
-      "main": [
-        [
-          {
-            "node": "Basic LLM Chain",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Code in JavaScript": {
-      "main": [
-        [
-          {
-            "node": "Append or update row in sheet",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Basic LLM Chain": {
-      "main": [
-        [
-          {
-            "node": "Code in JavaScript",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ollama Model": {
+    "Google Gemini Chat Model": {
       "ai_languageModel": [
         [
           {
-            "node": "Basic LLM Chain",
+            "node": "Basic LLM Chain1",
             "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Convert a file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyze an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert a file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze an image": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
             "index": 0
           }
         ]
@@ -378,14 +603,13 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
-    "availableInMCP": false
+    "binaryMode": "separate"
   },
-  "versionId": "cb4717ed-8656-4c89-8800-e2125550ddc5",
+  "versionId": "07e7f89b-2591-40ac-931a-1ebee665ec2c",
   "meta": {
     "templateCredsSetupCompleted": true,
-    "instanceId": "b9ffd53248b7d087216ce5f1deab5304f15d4c2805778a186d783fe2637650af"
+    "instanceId": "68ef6da4fba3a497577ec7f5aa34ce96f1c96e1a447ec64f84f6bca647ad3862"
   },
-  "id": "0_XEPWImlaSjzdJcUFpRl",
+  "id": "lWPOVY6L6YLnUtBq",
   "tags": []
 }
