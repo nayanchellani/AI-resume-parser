@@ -1,0 +1,15 @@
+{
+  "full_name": "Alex Example",
+  "email": "alex@example.org",
+  "phone_primary": null,
+  "primary_skills": [
+    "Python",
+    "SQL"
+  ],
+  "workExperiences": [
+    {
+      "start_date": "2024-01-01",
+      "end_date": "2025-01-01"
+    }
+  ]
+}

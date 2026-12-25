@@ -1,5 +1,5 @@
 {
-  "name": "resume-scanner-api-jsonformat copy",
+  "name": "Resume parser · Drive to JSON",
   "nodes": [
     {
       "parameters": {
@@ -12,13 +12,7 @@
         544
       ],
       "id": "a41cd4ff-709e-43dc-8f4d-0b5937675192",
-      "name": "Google Gemini Chat Model",
-      "credentials": {
-        "googlePalmApi": {
-          "id": "Ys30mQzNQYGGbBim",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
+      "name": "Google Gemini Chat Model"
     },
     {
       "parameters": {},
@@ -56,10 +50,8 @@
         },
         "folderId": {
           "__rl": true,
-          "value": "15iNPzko9DKAOvUH5SqlbrN-GeFQv3zu9",
-          "mode": "list",
-          "cachedResultName": "Resume_analyse_output",
-          "cachedResultUrl": "https://drive.google.com/drive/folders/15iNPzko9DKAOvUH5SqlbrN-GeFQv3zu9"
+          "value": "OUTPUT_FOLDER_ID",
+          "mode": "id"
         },
         "options": {}
       },
@@ -70,13 +62,7 @@
         816
       ],
       "id": "30bb4ea2-2c72-44c4-8251-853dd2c188ab",
-      "name": "Upload file",
-      "credentials": {
-        "googleDriveOAuth2Api": {
-          "id": "DC7qqnKjBITXXfNm",
-          "name": "Google Drive account"
-        }
-      }
+      "name": "Upload file"
     },
     {
       "parameters": {
@@ -95,7 +81,7 @@
       "parameters": {
         "resource": "fileFolder",
         "searchMethod": "query",
-        "queryString": "'16RwR-KobIYW2ohWA2tx_47K1Q4bGh52K' in parents and (mimeType='application/pdf' or mimeType='image/jpeg' or mimeType='image/png' or mimeType='application/vnd.openxmlformats-officedocument.wordprocessingml.document') and trashed=false",
+        "queryString": "'INPUT_FOLDER_ID' in parents and (mimeType='application/pdf' or mimeType='image/jpeg' or mimeType='image/png' or mimeType='application/vnd.openxmlformats-officedocument.wordprocessingml.document') and trashed=false",
         "returnAll": true,
         "filter": {},
         "options": {}
@@ -108,12 +94,6 @@
       ],
       "id": "219e070a-ddd8-41ea-b833-b1804c654f00",
       "name": "Search files and folders",
-      "credentials": {
-        "googleDriveOAuth2Api": {
-          "id": "DC7qqnKjBITXXfNm",
-          "name": "Google Drive account"
-        }
-      },
       "onError": "continueRegularOutput"
     },
     {
@@ -133,13 +113,7 @@
         528
       ],
       "id": "d23bc821-ceac-4e7d-a865-9c49e4ca0f24",
-      "name": "Download file",
-      "credentials": {
-        "googleDriveOAuth2Api": {
-          "id": "DC7qqnKjBITXXfNm",
-          "name": "Google Drive account"
-        }
-      }
+      "name": "Download file"
     },
     {
       "parameters": {
@@ -152,14 +126,13 @@
         176
       ],
       "id": "8b562ef6-8239-49c1-b9f9-36e14cb0d139",
-      "name": "Wait",
-      "webhookId": "d9bfacc3-9133-4e22-ae01-34974a04d974"
+      "name": "Wait"
     },
     {
       "parameters": {
         "resource": "fileFolder",
         "searchMethod": "query",
-        "queryString": "'15iNPzko9DKAOvUH5SqlbrN-GeFQv3zu9' in parents and trashed=false",
+        "queryString": "'OUTPUT_FOLDER_ID' in parents and trashed=false",
         "returnAll": true,
         "filter": {},
         "options": {}
@@ -174,12 +147,6 @@
       "name": "Search files and folders1",
       "alwaysOutputData": true,
       "executeOnce": true,
-      "credentials": {
-        "googleDriveOAuth2Api": {
-          "id": "DC7qqnKjBITXXfNm",
-          "name": "Google Drive account"
-        }
-      },
       "onError": "continueRegularOutput"
     },
     {
@@ -290,13 +257,7 @@
         528
       ],
       "id": "3ff42758-8670-4209-8ae3-8f930c295c1f",
-      "name": "Convert a file",
-      "credentials": {
-        "cloudConvertApi": {
-          "id": "fXEH9dC6J5Nq8YYB",
-          "name": "CloudConvert account"
-        }
-      }
+      "name": "Convert a file"
     },
     {
       "parameters": {
@@ -319,17 +280,11 @@
         816
       ],
       "id": "3fccf920-7ca3-4b42-99bc-71dd201fa022",
-      "name": "Analyze an image",
-      "credentials": {
-        "googlePalmApi": {
-          "id": "Ys30mQzNQYGGbBim",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
+      "name": "Analyze an image"
     },
     {
       "parameters": {
-        "jsCode": "return $input.all().map(item => {\n  try {\n    // 1. Universal Extractor: Handles BOTH LangChain and Gemini Vision paths\n    const rawOutput = item.json.text || item.json.content?.parts?.[0]?.text;\n    \n    if (!rawOutput) {\n        throw new Error(\"No LLM output received\");\n    }\n\n    // 2. Clean and Parse JSON\n    const cleaned = rawOutput.replace(/```json|```/g, \"\").trim();\n    const parsed = JSON.parse(cleaned);\n\n    // 3. WhatsApp Fallback: If missing, assume primary phone is WhatsApp\n    parsed.whatsapp_number = parsed.whatsapp_number || parsed.phone_primary;\n\n    // 4. Auto-calculate Total Experience (months and years)\n    if (parsed.workExperiences && parsed.workExperiences.length > 0) {\n        let totalMonths = 0;\n        const currentDate = new Date();\n        \n        parsed.workExperiences.forEach(exp => {\n            if (exp.start_date) {\n                const start = new Date(exp.start_date);\n                const end = exp.end_date ? new Date(exp.end_date) : currentDate;\n                const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());\n                totalMonths += diffMonths > 0 ? diffMonths : 0;\n            }\n        });\n        \n        if (!parsed.total_experience_months) {\n            parsed.total_experience_months = totalMonths;\n            parsed.total_experience_years = (totalMonths / 12).toFixed(1);\n        }\n    }\n\n    // 5. Bulletproof Array Initialization\n    const simpleArrays = [\n      \"preferred_locations\", \"additional_certifications\", \"primary_skills\", \n      \"secondary_skills\", \"languages_known\"\n    ];\n    simpleArrays.forEach(field => {\n      if (!Array.isArray(parsed[field])) parsed[field] = [];\n    });\n\n    // 6. System Variables\n    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);\n    const mockCandidateId = \"a4c521d5-7085-46e1-a850-581e18fe1dce\"; \n    const adminId = \"20da1f26-a374-457c-8ad2-512a85115a54\";\n\n    // 7. Inject System Meta into Nested Arrays (Projects, Education, Experience)\n    const nestedArrays = [\"educations\", \"workExperiences\", \"projects\"];\n    nestedArrays.forEach(arrName => {\n        if (!Array.isArray(parsed[arrName])) {\n            parsed[arrName] = [];\n        } else {\n            parsed[arrName] = parsed[arrName].map(subItem => ({\n                id: \"sub-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                ...subItem,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }));\n        }\n    });\n\n    // 8. Fetch Original Google Drive File Data securely\n    let fileId = \"MISSING_ID\";\n    let fileName = \"Unknown_Resume\";\n    let fileMimeType = \"application/pdf\";\n    let fileSize = 0;\n\n    try {\n        const driveFile = $items(\"Download file\")[0].json;\n        if (driveFile) {\n            fileId = driveFile.id || \"MISSING_ID\";\n            fileName = driveFile.name || \"Unknown_Resume\";\n            fileMimeType = driveFile.mimeType || \"application/pdf\";\n            fileSize = driveFile.size || 0;\n        }\n    } catch (e) {\n        // Silently catch if the 'Download file' node isn't found\n    }\n\n    const driveLink = fileId !== \"MISSING_ID\" \n        ? `https://drive.google.com/file/d/${fileId}/view` \n        : null;\n\n    // 9. Build the EXACT Enterprise ATS Schema\n    const finalPayload = {\n      success: true,\n      message: \"Complete candidate profile created successfully\",\n      data: {\n        id: mockCandidateId,\n        candidate_code: `CAN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,\n        source: \"linkedin\",\n        source_details: null,\n        \n        ...parsed,\n\n        status: \"new\",\n        sub_status: null,\n        pipeline_stage: \"sourced\",\n        owner_id: adminId,\n        team_id: null,\n        added_by: adminId,\n        last_contacted_at: null,\n        last_activity_at: timestamp,\n        created_by: adminId,\n        updated_by: null,\n        deleted_at: null,\n        \n        owner: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        addedBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        createdBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        \n        documents: [\n            {\n                id: \"doc-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                document_type: \"resume\",\n                document_name: fileName,\n                file_path: driveLink, \n                file_size: parseInt(fileSize) || 0,\n                file_type: fileMimeType.includes('pdf') ? 'pdf' : (fileMimeType.includes('image') ? 'image' : 'document'),\n                version: 1,\n                is_primary: true,\n                uploaded_by: adminId,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }\n        ],\n        created_at: timestamp,\n        updated_at: timestamp\n      }\n    };\n\n    return { json: finalPayload };\n\n  } catch (error) {\n    // ⚠️ Failsafe wrapper prevents workflow crash on a single bad resume\n    return {\n      json: {\n        success: false,\n        message: \"Failed to parse candidate profile\",\n        error_details: error.message,\n        raw_output: item.json?.text || item.json?.content?.parts?.[0]?.text || \"NO_OUTPUT\"\n      }\n    };\n  }\n});"
+        "jsCode": "return $input.all().map((item, index) => {\n  try {\n    // 1. Universal Extractor: Handles BOTH LangChain and Gemini Vision paths\n    const rawOutput = item.json.text || item.json.content?.parts?.[0]?.text;\n    \n    if (!rawOutput) {\n        throw new Error(\"No LLM output received\");\n    }\n\n    // 2. Clean and Parse JSON\n    const cleaned = rawOutput.replace(/```json|```/g, \"\").trim();\n    const parsed = JSON.parse(cleaned);\n    if (!parsed || Array.isArray(parsed) || typeof parsed !== \"object\") {\n      throw new Error(\"Expected a profile object\");\n    }\n\n    // 3. WhatsApp Fallback: If missing, assume primary phone is WhatsApp\n    parsed.whatsapp_number = parsed.whatsapp_number || parsed.phone_primary;\n\n    // 4. Auto-calculate Total Experience (months and years)\n    if (parsed.workExperiences && parsed.workExperiences.length > 0) {\n        let totalMonths = 0;\n        const currentDate = new Date();\n        \n        parsed.workExperiences.forEach(exp => {\n            if (exp.start_date) {\n                const start = new Date(exp.start_date);\n                const end = exp.end_date ? new Date(exp.end_date) : currentDate;\n                const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());\n                totalMonths += diffMonths > 0 ? diffMonths : 0;\n            }\n        });\n        \n        if (!parsed.total_experience_months) {\n            parsed.total_experience_months = totalMonths;\n            parsed.total_experience_years = (totalMonths / 12).toFixed(1);\n        }\n    }\n\n    // 5. Bulletproof Array Initialization\n    const simpleArrays = [\n      \"preferred_locations\", \"additional_certifications\", \"primary_skills\", \n      \"secondary_skills\", \"languages_known\"\n    ];\n    simpleArrays.forEach(field => {\n      if (!Array.isArray(parsed[field])) parsed[field] = [];\n    });\n\n    // 6. System Variables\n    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);\n    const mockCandidateId = \"candidate-3-\" + $execution.id + \"-\" + $runIndex + \"-\" + index; \n    const adminId = null;\n\n    // 7. Inject System Meta into Nested Arrays (Projects, Education, Experience)\n    const nestedArrays = [\"educations\", \"workExperiences\", \"projects\"];\n    nestedArrays.forEach(arrName => {\n        if (!Array.isArray(parsed[arrName])) {\n            parsed[arrName] = [];\n        } else {\n            parsed[arrName] = parsed[arrName].map(subItem => ({\n                id: \"sub-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                ...subItem,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }));\n        }\n    });\n\n    // 8. Fetch Original Google Drive File Data securely\n    let fileId = \"MISSING_ID\";\n    let fileName = \"Unknown_Resume\";\n    let fileMimeType = \"application/pdf\";\n    let fileSize = 0;\n\n    try {\n        const driveFile = $items(\"Download file\")[0].json;\n        if (driveFile) {\n            fileId = driveFile.id || \"MISSING_ID\";\n            fileName = driveFile.name || \"Unknown_Resume\";\n            fileMimeType = driveFile.mimeType || \"application/pdf\";\n            fileSize = driveFile.size || 0;\n        }\n    } catch (e) {\n        // Silently catch if the 'Download file' node isn't found\n    }\n\n    const driveLink = fileId !== \"MISSING_ID\" \n        ? `https://drive.google.com/file/d/${fileId}/view` \n        : null;\n\n    // 9. Build the EXACT Enterprise ATS Schema\n    const finalPayload = {\n      success: true,\n      message: \"Complete candidate profile created successfully\",\n      data: {\n        ...parsed,\n        id: mockCandidateId,\n        candidate_code: `CAN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,\n        source: \"google_drive\",\n        source_details: null,\n        \n        status: \"new\",\n        sub_status: null,\n        pipeline_stage: \"sourced\",\n        owner_id: adminId,\n        team_id: null,\n        added_by: adminId,\n        last_contacted_at: null,\n        last_activity_at: timestamp,\n        created_by: adminId,\n        updated_by: null,\n        deleted_at: null,\n        \n        owner: null,\n        addedBy: null,\n        createdBy: null,\n        documents: [\n            {\n                id: \"doc-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                document_type: \"resume\",\n                document_name: fileName,\n                file_path: driveLink, \n                file_size: parseInt(fileSize) || 0,\n                file_type: fileMimeType.includes('pdf') ? 'pdf' : (fileMimeType.includes('image') ? 'image' : 'document'),\n                version: 1,\n                is_primary: true,\n                uploaded_by: adminId,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }\n        ],\n        created_at: timestamp,\n        updated_at: timestamp\n      }\n    };\n\n    return { json: finalPayload };\n\n  } catch (error) {\n    // ⚠️ Failsafe wrapper prevents workflow crash on a single bad resume\n    return {\n      json: {\n        success: false,\n        message: \"Failed to parse candidate profile\",\n        error_details: \"Review the model response privately and retry.\"\n      }\n    };\n  }\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -382,7 +337,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return $input.all().map(item => {\n  try {\n    // 1. Universal Extractor: Handles BOTH LangChain and Gemini Vision paths\n    const rawOutput = item.json.text || item.json.content?.parts?.[0]?.text;\n    \n    if (!rawOutput) {\n        throw new Error(\"No LLM output received\");\n    }\n\n    // 2. Clean and Parse JSON\n    const cleaned = rawOutput.replace(/```json|```/g, \"\").trim();\n    const parsed = JSON.parse(cleaned);\n\n    // 3. WhatsApp Fallback: If missing, assume primary phone is WhatsApp\n    parsed.whatsapp_number = parsed.whatsapp_number || parsed.phone_primary;\n\n    // 4. Auto-calculate Total Experience (months and years)\n    if (parsed.workExperiences && parsed.workExperiences.length > 0) {\n        let totalMonths = 0;\n        const currentDate = new Date();\n        \n        parsed.workExperiences.forEach(exp => {\n            if (exp.start_date) {\n                const start = new Date(exp.start_date);\n                const end = exp.end_date ? new Date(exp.end_date) : currentDate;\n                const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());\n                totalMonths += diffMonths > 0 ? diffMonths : 0;\n            }\n        });\n        \n        if (!parsed.total_experience_months) {\n            parsed.total_experience_months = totalMonths;\n            parsed.total_experience_years = (totalMonths / 12).toFixed(1);\n        }\n    }\n\n    // 5. Bulletproof Array Initialization\n    const simpleArrays = [\n      \"preferred_locations\", \"additional_certifications\", \"primary_skills\", \n      \"secondary_skills\", \"languages_known\"\n    ];\n    simpleArrays.forEach(field => {\n      if (!Array.isArray(parsed[field])) parsed[field] = [];\n    });\n\n    // 6. System Variables\n    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);\n    const mockCandidateId = \"a4c521d5-7085-46e1-a850-581e18fe1dce\"; \n    const adminId = \"20da1f26-a374-457c-8ad2-512a85115a54\";\n\n    // 7. Inject System Meta into Nested Arrays (Projects, Education, Experience)\n    const nestedArrays = [\"educations\", \"workExperiences\", \"projects\"];\n    nestedArrays.forEach(arrName => {\n        if (!Array.isArray(parsed[arrName])) {\n            parsed[arrName] = [];\n        } else {\n            parsed[arrName] = parsed[arrName].map(subItem => ({\n                id: \"sub-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                ...subItem,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }));\n        }\n    });\n\n    // 8. Fetch Original Google Drive File Data securely\n    let fileId = \"MISSING_ID\";\n    let fileName = \"Unknown_Resume\";\n    let fileMimeType = \"application/pdf\";\n    let fileSize = 0;\n\n    try {\n        const driveFile = $items(\"Download file\")[0].json;\n        if (driveFile) {\n            fileId = driveFile.id || \"MISSING_ID\";\n            fileName = driveFile.name || \"Unknown_Resume\";\n            fileMimeType = driveFile.mimeType || \"application/pdf\";\n            fileSize = driveFile.size || 0;\n        }\n    } catch (e) {\n        // Silently catch if the 'Download file' node isn't found\n    }\n\n    const driveLink = fileId !== \"MISSING_ID\" \n        ? `https://drive.google.com/file/d/${fileId}/view` \n        : null;\n\n    // 9. Build the EXACT Enterprise ATS Schema\n    const finalPayload = {\n      success: true,\n      message: \"Complete candidate profile created successfully\",\n      data: {\n        id: mockCandidateId,\n        candidate_code: `CAN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,\n        source: \"linkedin\",\n        source_details: null,\n        \n        ...parsed,\n\n        status: \"new\",\n        sub_status: null,\n        pipeline_stage: \"sourced\",\n        owner_id: adminId,\n        team_id: null,\n        added_by: adminId,\n        last_contacted_at: null,\n        last_activity_at: timestamp,\n        created_by: adminId,\n        updated_by: null,\n        deleted_at: null,\n        \n        owner: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        addedBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        createdBy: {\n            id: adminId,\n            full_name: \"Aniket Gupta\",\n            email: \"it@sapitalrecruitments.com\"\n        },\n        \n        documents: [\n            {\n                id: \"doc-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                document_type: \"resume\",\n                document_name: fileName,\n                file_path: driveLink, \n                file_size: parseInt(fileSize) || 0,\n                file_type: fileMimeType.includes('pdf') ? 'pdf' : (fileMimeType.includes('image') ? 'image' : 'document'),\n                version: 1,\n                is_primary: true,\n                uploaded_by: adminId,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }\n        ],\n        created_at: timestamp,\n        updated_at: timestamp\n      }\n    };\n\n    return { json: finalPayload };\n\n  } catch (error) {\n    // ⚠️ Failsafe wrapper prevents workflow crash on a single bad resume\n    return {\n      json: {\n        success: false,\n        message: \"Failed to parse candidate profile\",\n        error_details: error.message,\n        raw_output: item.json?.text || item.json?.content?.parts?.[0]?.text || \"NO_OUTPUT\"\n      }\n    };\n  }\n});"
+        "jsCode": "return $input.all().map((item, index) => {\n  try {\n    // 1. Universal Extractor: Handles BOTH LangChain and Gemini Vision paths\n    const rawOutput = item.json.text || item.json.content?.parts?.[0]?.text;\n    \n    if (!rawOutput) {\n        throw new Error(\"No LLM output received\");\n    }\n\n    // 2. Clean and Parse JSON\n    const cleaned = rawOutput.replace(/```json|```/g, \"\").trim();\n    const parsed = JSON.parse(cleaned);\n    if (!parsed || Array.isArray(parsed) || typeof parsed !== \"object\") {\n      throw new Error(\"Expected a profile object\");\n    }\n\n    // 3. WhatsApp Fallback: If missing, assume primary phone is WhatsApp\n    parsed.whatsapp_number = parsed.whatsapp_number || parsed.phone_primary;\n\n    // 4. Auto-calculate Total Experience (months and years)\n    if (parsed.workExperiences && parsed.workExperiences.length > 0) {\n        let totalMonths = 0;\n        const currentDate = new Date();\n        \n        parsed.workExperiences.forEach(exp => {\n            if (exp.start_date) {\n                const start = new Date(exp.start_date);\n                const end = exp.end_date ? new Date(exp.end_date) : currentDate;\n                const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());\n                totalMonths += diffMonths > 0 ? diffMonths : 0;\n            }\n        });\n        \n        if (!parsed.total_experience_months) {\n            parsed.total_experience_months = totalMonths;\n            parsed.total_experience_years = (totalMonths / 12).toFixed(1);\n        }\n    }\n\n    // 5. Bulletproof Array Initialization\n    const simpleArrays = [\n      \"preferred_locations\", \"additional_certifications\", \"primary_skills\", \n      \"secondary_skills\", \"languages_known\"\n    ];\n    simpleArrays.forEach(field => {\n      if (!Array.isArray(parsed[field])) parsed[field] = [];\n    });\n\n    // 6. System Variables\n    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);\n    const mockCandidateId = \"candidate-4-\" + $execution.id + \"-\" + $runIndex + \"-\" + index; \n    const adminId = null;\n\n    // 7. Inject System Meta into Nested Arrays (Projects, Education, Experience)\n    const nestedArrays = [\"educations\", \"workExperiences\", \"projects\"];\n    nestedArrays.forEach(arrName => {\n        if (!Array.isArray(parsed[arrName])) {\n            parsed[arrName] = [];\n        } else {\n            parsed[arrName] = parsed[arrName].map(subItem => ({\n                id: \"sub-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                ...subItem,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }));\n        }\n    });\n\n    // 8. Fetch Original Google Drive File Data securely\n    let fileId = \"MISSING_ID\";\n    let fileName = \"Unknown_Resume\";\n    let fileMimeType = \"application/pdf\";\n    let fileSize = 0;\n\n    try {\n        const driveFile = $items(\"Download file\")[0].json;\n        if (driveFile) {\n            fileId = driveFile.id || \"MISSING_ID\";\n            fileName = driveFile.name || \"Unknown_Resume\";\n            fileMimeType = driveFile.mimeType || \"application/pdf\";\n            fileSize = driveFile.size || 0;\n        }\n    } catch (e) {\n        // Silently catch if the 'Download file' node isn't found\n    }\n\n    const driveLink = fileId !== \"MISSING_ID\" \n        ? `https://drive.google.com/file/d/${fileId}/view` \n        : null;\n\n    // 9. Build the EXACT Enterprise ATS Schema\n    const finalPayload = {\n      success: true,\n      message: \"Complete candidate profile created successfully\",\n      data: {\n        ...parsed,\n        id: mockCandidateId,\n        candidate_code: `CAN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,\n        source: \"google_drive\",\n        source_details: null,\n        \n        status: \"new\",\n        sub_status: null,\n        pipeline_stage: \"sourced\",\n        owner_id: adminId,\n        team_id: null,\n        added_by: adminId,\n        last_contacted_at: null,\n        last_activity_at: timestamp,\n        created_by: adminId,\n        updated_by: null,\n        deleted_at: null,\n        \n        owner: null,\n        addedBy: null,\n        createdBy: null,\n        documents: [\n            {\n                id: \"doc-\" + Math.random().toString(36).substr(2, 9),\n                candidate_id: mockCandidateId,\n                document_type: \"resume\",\n                document_name: fileName,\n                file_path: driveLink, \n                file_size: parseInt(fileSize) || 0,\n                file_type: fileMimeType.includes('pdf') ? 'pdf' : (fileMimeType.includes('image') ? 'image' : 'document'),\n                version: 1,\n                is_primary: true,\n                uploaded_by: adminId,\n                createdAt: timestamp,\n                updatedAt: timestamp\n            }\n        ],\n        created_at: timestamp,\n        updated_at: timestamp\n      }\n    };\n\n    return { json: finalPayload };\n\n  } catch (error) {\n    // ⚠️ Failsafe wrapper prevents workflow crash on a single bad resume\n    return {\n      json: {\n        success: false,\n        message: \"Failed to parse candidate profile\",\n        error_details: \"Review the model response privately and retry.\"\n      }\n    };\n  }\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -605,11 +560,5 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "07e7f89b-2591-40ac-931a-1ebee665ec2c",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "68ef6da4fba3a497577ec7f5aa34ce96f1c96e1a447ec64f84f6bca647ad3862"
-  },
-  "id": "lWPOVY6L6YLnUtBq",
   "tags": []
 }

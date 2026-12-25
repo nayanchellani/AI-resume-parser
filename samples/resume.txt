@@ -1,0 +1,6 @@
+Alex Example
+alex@example.org
+
+Data analyst, Example Studio
+January 2024 to January 2025
+Built reports and checked data quality with Python and SQL.

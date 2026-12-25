@@ -1,59 +1,21 @@
-#  Multimodal AI Resume Parser (n8n + Gemini)
+# Resume parser for n8n
 
-Most resume parsers break the second a candidate uploads a Word document or a screenshot from their phone. This one doesn't.
+Run a manual batch against a Google Drive folder. The workflow extracts text from PDFs, converts DOCX files through CloudConvert and sends PNG or JPEG images to Gemini. It writes per-file JSON reports into a second Drive folder.
 
-This is an enterprise-grade, fully automated data extraction pipeline built in n8n. It monitors a Google Drive folder, dynamically routes files based on their MIME type (PDF, DOCX, PNG/JPEG), and uses Google Gemini's Multimodal AI to extract candidate data into a strictly validated, production-ready JSON format.
+![Workflow layout](images/workflow.png)
 
-![n8n Architecture](./images/workflow.png)
+## Configure a private copy
 
-##  The Architecture (How it works)
+1. Create separate input and output folders in a test Drive. Restrict access to the people who need it. Use unique filenames. Existing output names affect whether a file is processed again.
+2. Install the CloudConvert community node `@cloudconvert/n8n-nodes-cloudconvert` on a compatible n8n instance. [Import the workflow](https://docs.n8n.io/workflows/export-import/) from [resume-parser-workflow.json](resume-parser-workflow.json).
+3. In the n8n credential manager create Google Drive OAuth, Google Gemini and CloudConvert credentials. Select the Drive credential on both search nodes, Download file and Upload file. Assign Gemini to Google Gemini Chat Model and Analyze an image, and CloudConvert to Convert a file. Check model availability in your account.
+4. Replace INPUT_FOLDER_ID in **Search files and folders** and OUTPUT_FOLDER_ID in **Search files and folders1**. Preserve the single quotes around each ID. Set **Upload file** to the same output folder by ID. Save this configured copy privately.
+5. Export [the synthetic resume](samples/resume.txt) to a text-based PDF named alex.pdf. Upload it to the input folder, click **Execute workflow** and inspect alex.json. Compare its data with [the illustrative model response](samples/profile.json). Check success before reading data. Generated IDs and timestamps vary.
 
-This workflow doesn't just read text; it uses a **Router Pattern** to process messy, real-world data streams.
+The sample is fictional. Output can contain personal data and private Drive links. Review provider retention policies and obtain permission before processing actual resumes. Never commit configured exports, pinned data, or credentials. Owner fields are unset for local assignment. Review extracted fields manually. A failed report can block a retry until moved out of the output folder.
 
-* **Smart Deduplication (The Bouncer):** A custom JavaScript node cross-references incoming files with previously generated JSONs. It only processes *new* resumes, preventing infinite loops and saving your API limits.
-* **Dynamic Multimodal Routing:** A Switch node acts as a traffic cop:
-  * **PDFs:** Routed directly to a LangChain document extractor.
-  * **DOCX:** Routed through a CloudConvert loopback to flatten messy XML formatting into clean PDFs before parsing.
-  * **Images/Screenshots:** Routed to a dedicated Gemini Vision node for native OCR and structured extraction.
-* **Strict JSON Normalization:** Custom parsers force the LLM output into a rigid schema. Missing fields are safely handled (e.g., nulls for text, `[]` for arrays) ensuring your downstream databases never crash from unexpected LLM hallucinations.
-* **Zero-Touch Automation:** Automatically downloads raw files from Google Drive and uploads the standardized JSON artifacts to an output folder.
+## Validate offline
 
-##  Prerequisites
+Run `node --test workflow.test.cjs` with Node 24 at the repository root. This checks the template's connections, configuration and JavaScript using synthetic inputs. It does not contact providers or verify n8n node versions. Only run tests after reviewing any changes to embedded JavaScript.
 
-To import and run this workflow, you need:
-1. An [n8n](https://n8n.io/) instance (Local, Cloud, or Docker).
-2. **Google Cloud Credentials:** To allow n8n to read/write to your Google Drive.
-3. **Google Gemini API Key:** Powers the AI text and vision extraction (Gemini 2.5/3.0).
-4. **CloudConvert API Key:** A free account handles the `.docx` to `.pdf` conversions.
-
-## 🛠 Quick Start Guide
-
-1. Clone this repository and locate the `resume-scanner-api-jsonformat.json` file.
-2. In your n8n workspace, click **Workflows** -> **Import from File**, and upload the JSON.
-3. You will see red warning icons on a few nodes. Click them to connect your Google Drive, Gemini, and CloudConvert credentials.
-4. **Link Your Folders:** Open the two `Search files and folders` nodes. Replace the placeholder Google Drive folder IDs in the `Query String` with your actual Drive folder IDs (one for input, one for output).
-5. Drop a mix of PDFs, Images, and Word docs into your input folder and hit **Execute Workflow**.
-
-##  The Output Schema
-
-The pipeline guarantees a strictly typed JSON object for every resume. Example output:
-
-```json
-{
-"full_name": "Nayan Chellani",
-  "email": "chellaninayan@gmail.com",
-  "phone_primary": "+91 9322380234",
-  "location": "Thane, Mumbai, India",
-  "total_experience_years": 0,
-  "key_skills": [
-    "JavaScript",
-    "React.js",
-    "Node.js",
-    "Express.js",
-    "MongoDB",
-    "AWS",
-    "Python",
-    "HTML",
-    "CSS"
-  ]
-  }
+[MIT license](LICENSE)
